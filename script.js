@@ -53,6 +53,12 @@ function getBagKey() {
   return `caught-on-bag:${user ? `user-${user.id || user.username}` : "guest"}`;
 }
 
+function getProductPrice(product) {
+  const rawPrice = product.selling_price ?? product.price ?? product.discounted_price ?? 0;
+  const price = Number(rawPrice);
+  return Number.isFinite(price) ? price : 0;
+}
+
 function saveCart() {
   try {
     window.localStorage.setItem(getBagKey(), JSON.stringify([...cart]));
@@ -166,7 +172,7 @@ function createAdminProductRow(product) {
   details.innerHTML = "<h3></h3><p></p>";
   details.querySelector("h3").textContent = product.name;
   details.querySelector("p").textContent =
-    `$${Number(product.selling_price ?? product.price).toFixed(2)} • Stock: ${product.stock_quantity ?? product.stock ?? 0} • ${product.is_active ? "Active" : "Inactive"} • Uploaded by ${product.uploaded_by_name || "Unknown"} (${product.uploaded_ip || "IP unavailable"})`;
+    `$${getProductPrice(product).toFixed(2)} • Stock: ${product.stock_quantity ?? product.stock ?? 0} • ${product.is_active ? "Active" : "Inactive"} • Uploaded by ${product.uploaded_by_name || "Unknown"} (${product.uploaded_ip || "IP unavailable"})`;
 
   const actions = document.createElement("div");
   actions.className = "admin-product-actions";
@@ -226,8 +232,8 @@ function openProductForm(product = null) {
       : product.size
         ? [product.size]
         : [];
-    [...productForm.elements.size.options].forEach((option) => {
-      option.selected = selectedSizes.includes(option.value);
+    productForm.querySelectorAll('[name="size"]').forEach((checkbox) => {
+      checkbox.checked = selectedSizes.includes(checkbox.value);
     });
     productForm.elements.colors.value = (product.colors || []).join(" ");
     productForm.elements.sex.value = product.sex || "Unisex";
@@ -235,7 +241,7 @@ function openProductForm(product = null) {
     productForm.elements.other_type.value = product.other_type || "";
     productForm.elements.vibe.value = product.vibe || "None";
     productForm.elements.stock_quantity.value = product.stock_quantity ?? 0;
-    productForm.elements.images.value = JSON.stringify(product.images || []);
+    productForm.elements.uploaded_images.value = "";
     productForm.elements.store_link.value = product.store_link || "";
     productForm.elements.approx_deliver.value = product.approx_deliver || "";
     productForm.elements.is_active.checked = product.is_active;
@@ -256,40 +262,31 @@ productForm.addEventListener("submit", async (event) => {
   productFormError.textContent = "";
   productFormSubmit.disabled = true;
   const formData = new FormData(productForm);
+  formData.delete("uploaded_by");
+  formData.delete("uploaded_ip");
   if (!formData.get("image")?.size) formData.delete("image");
+  const uploadedImages = [...productForm.elements.uploaded_images.files];
+  formData.delete("uploaded_images");
+  uploadedImages.forEach((file) => formData.append("uploaded_images", file));
   const image = productForm.elements.image.files[0];
-  if (image && image.size > 5 * 1024 * 1024) {
-    productFormError.textContent = "The primary image must be 5 MB or smaller.";
+  const invalidImage = [...uploadedImages, ...(image ? [image] : [])].find(
+    (file) => file.size > 5 * 1024 * 1024,
+  );
+  if (invalidImage) {
+    productFormError.textContent = "Each image must be 5 MB or smaller.";
     productFormSubmit.disabled = false;
     return;
   }
   formData.set("is_active", productForm.elements.is_active.checked ? "true" : "false");
-  formData.set(
-    "size",
-    JSON.stringify([...productForm.elements.size.selectedOptions].map((option) => option.value)),
+  const sizes = [...productForm.querySelectorAll('[name="size"]:checked')].map(
+    (checkbox) => checkbox.value,
   );
+  formData.set("size", JSON.stringify(sizes));
   const colors = String(formData.get("colors") || "")
     .trim()
     .split(/\s+/)
     .filter(Boolean);
   formData.set("colors", JSON.stringify(colors));
-
-  ["images"].forEach((field) => {
-    const value = formData.get(field);
-    if (!value) {
-      formData.delete(field);
-      return;
-    }
-    try {
-      const parsed = JSON.parse(value);
-      formData.set(field, JSON.stringify(Array.isArray(parsed) ? parsed : []));
-    } catch {
-      productFormError.textContent = `${field} must be a valid JSON array.`;
-      productFormSubmit.disabled = false;
-      return;
-    }
-  });
-  if (productFormError.textContent) return;
 
   try {
     if (editingProductId) {
@@ -391,12 +388,12 @@ function createProductCard(product) {
   info.innerHTML = `<div><h3></h3><p></p></div><strong></strong>`;
   info.querySelector("h3").textContent = product.name;
   info.querySelector("p").textContent = product.description || "Trending supplier find";
-  info.querySelector("strong").textContent = `$${Number(product.selling_price ?? product.price).toFixed(2)}`;
+  info.querySelector("strong").textContent = `$${getProductPrice(product).toFixed(2)}`;
 
   const button = document.createElement("button");
   button.className = "add-button";
   button.dataset.product = product.name;
-  button.dataset.price = product.price;
+  button.dataset.price = String(getProductPrice(product));
   button.innerHTML = `
     <span>Add to bag</span>
     <svg class="tote-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -413,8 +410,9 @@ function createProductCard(product) {
 function addToCart(button) {
   const name = button.dataset.product;
   const existing = cart.get(name);
+  const price = Number(button.dataset.price);
   cart.set(name, {
-    price: Number(button.dataset.price),
+    price: Number.isFinite(price) ? price : 0,
     quantity: existing ? existing.quantity + 1 : 1,
   });
   bagCount.textContent = [...cart.values()].reduce((sum, item) => sum + item.quantity, 0);
@@ -455,7 +453,7 @@ function renderCart() {
     total += item.price * item.quantity;
     const row = document.createElement("div");
     row.className = "cart-item";
-    row.innerHTML = `<span>${name}<br><small>Qty ${item.quantity}</small></span><strong>$${item.price * item.quantity}</strong><button aria-label="Remove ${name}">Remove</button>`;
+    row.innerHTML = `<span>${name}<br><small>Qty ${item.quantity}</small></span><strong>$${(item.price * item.quantity).toFixed(2)}</strong><button aria-label="Remove ${name}">Remove</button>`;
     row.querySelector("button").addEventListener("click", () => {
       cart.delete(name);
       bagCount.textContent = [...cart.values()].reduce((sum, entry) => sum + entry.quantity, 0);
@@ -465,7 +463,7 @@ function renderCart() {
     cartItems.append(row);
   });
 
-  cartTotal.textContent = `$${total}`;
+  cartTotal.textContent = `$${total.toFixed(2)}`;
   checkoutButton.disabled = !cart.size;
 }
 

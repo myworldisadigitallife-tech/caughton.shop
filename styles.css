@@ -134,6 +134,24 @@ body, .site-header, .auth-dialog, .cart-dialog {
   padding:8px;
 }
 .product-form select[multiple] option { padding:5px 7px; }
+.size-options {
+  display:grid;
+  grid-template-columns:repeat(4,1fr);
+  gap:8px;
+  padding:12px;
+  border:1px solid var(--line);
+  background:var(--surface);
+}
+.size-options label {
+  display:flex;
+  grid-template-columns:auto 1fr;
+  align-items:center;
+  gap:6px;
+  padding:5px;
+  cursor:pointer;
+}
+.size-options input { width:auto; accent-color:var(--orange); }
+.product-form small { color:var(--muted); font-weight:400; }
 .product-active-field { grid-template-columns:auto 1fr; align-items:center; }
 .product-form-error { min-height:18px; margin:0; color:#b43d25; font-size:12px; }
 .product-form-submit { border:0; background:var(--ink); color:var(--paper); padding:15px; cursor:pointer; }
