@@ -7,9 +7,23 @@
   window.dropshippingApi = {
     baseUrl: configuredUrl.replace(/\/$/, ""),
 
+    getAccessToken() {
+      return (
+        window.localStorage.getItem("dropshippingAccess") ||
+        window.sessionStorage.getItem("dropshippingAccess")
+      );
+    },
+
+    getRefreshToken() {
+      return (
+        window.localStorage.getItem("dropshippingRefresh") ||
+        window.sessionStorage.getItem("dropshippingRefresh")
+      );
+    },
+
     async request(path, options = {}) {
       const headers = new Headers(options.headers || {});
-      const access = window.localStorage.getItem("dropshippingAccess");
+      const access = this.getAccessToken();
 
       if (access) headers.set("Authorization", `Bearer ${access}`);
       if (options.body && !(options.body instanceof FormData)) {
@@ -35,7 +49,7 @@
       }
 
       if (response.status === 401 && path !== "/api/dropshipping/auth/token/refresh/") {
-        const refresh = window.localStorage.getItem("dropshippingRefresh");
+        const refresh = this.getRefreshToken();
         if (refresh) {
           try {
             const refreshController = new AbortController();
@@ -61,6 +75,7 @@
             if (!refreshResponse.ok) throw new Error("Refresh failed");
 
             window.localStorage.setItem("dropshippingAccess", refreshed.access);
+            window.sessionStorage.setItem("dropshippingAccess", refreshed.access);
             headers.set("Authorization", `Bearer ${refreshed.access}`);
             response = await fetch(`${this.baseUrl}${path}`, {
               ...options,
@@ -199,11 +214,17 @@
       window.localStorage.setItem("dropshippingAccess", auth.access);
       window.localStorage.setItem("dropshippingRefresh", auth.refresh);
       window.localStorage.setItem("dropshippingUser", JSON.stringify(auth.user));
+      window.sessionStorage.setItem("dropshippingAccess", auth.access);
+      window.sessionStorage.setItem("dropshippingRefresh", auth.refresh);
+      window.sessionStorage.setItem("dropshippingUser", JSON.stringify(auth.user));
     },
 
     clearSession() {
       ["dropshippingAccess", "dropshippingRefresh", "dropshippingUser"].forEach((key) =>
         window.localStorage.removeItem(key),
+      );
+      ["dropshippingAccess", "dropshippingRefresh", "dropshippingUser"].forEach((key) =>
+        window.sessionStorage.removeItem(key),
       );
     },
   };

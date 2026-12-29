@@ -60,6 +60,16 @@ async function loadAddresses() {
   });
 }
 
+function requireAuthenticatedAdmin() {
+  const user = getStoredUser();
+  if (!user || user.role !== "admin") {
+    throw new Error("An administrator account is required.");
+  }
+  if (!window.dropshippingApi.getAccessToken()) {
+    throw new Error("Authentication credentials are missing. Please sign in again.");
+  }
+}
+
 async function openCheckout() {
   if (!getStoredUser()) {
     cartDialog.close();
@@ -258,7 +268,9 @@ function generateVariantSku(values) {
 }
 
 function getStoredUser() {
-  const storedUser = window.localStorage.getItem("dropshippingUser");
+  const storedUser =
+    window.localStorage.getItem("dropshippingUser") ||
+    window.sessionStorage.getItem("dropshippingUser");
   if (!storedUser) return null;
   try {
     return JSON.parse(storedUser);
@@ -369,6 +381,9 @@ function formatCartPrice(price, currency = "PHP") {
 
 async function loadAdminProducts() {
   try {
+    if (!window.dropshippingApi.getAccessToken()) {
+      throw new Error("Please sign in again to load admin products.");
+    }
     adminStatus.textContent = "Loading products…";
     const data = await window.dropshippingApi.adminProducts();
     const products = data.results || data;
@@ -444,6 +459,13 @@ function createAdminProductRow(product) {
 }
 
 function openProductForm(product = null) {
+  try {
+    requireAuthenticatedAdmin();
+  } catch (error) {
+    productFormError.textContent = error.message;
+    productDialog.showModal();
+    return;
+  }
   editingProductId = product?.id || null;
   productForm.reset();
   skuWasEdited = Boolean(product?.sku);
@@ -525,6 +547,12 @@ productDialog.addEventListener("click", (event) => {
 });
 productForm.addEventListener("submit", async (event) => {
   event.preventDefault();
+  try {
+    requireAuthenticatedAdmin();
+  } catch (error) {
+    productFormError.textContent = error.message;
+    return;
+  }
   productFormError.textContent = "";
   productFormSubmit.disabled = true;
   const formData = new FormData(productForm);
