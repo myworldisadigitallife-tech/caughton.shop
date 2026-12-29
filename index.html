@@ -124,58 +124,7 @@
         </div>
 
         <div class="product-grid">
-          <article class="product-card">
-            <div class="product-image image-one">
-              <span class="product-badge">Bestseller</span>
-              <div class="lamp"><i></i></div>
-            </div>
-            <div class="product-info">
-              <div><h3>Glow Table Lamp</h3><p>Warm, portable, mood-setting</p></div>
-              <strong>$48</strong>
-            </div>
-            <button class="add-button" data-product="Glow Table Lamp" data-price="48">
-              <span>Add to bag</span>
-              <svg class="tote-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 8h14l1 12H4L5 8Z" />
-                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-              </svg>
-            </button>
-          </article>
 
-          <article class="product-card">
-            <div class="product-image image-two">
-              <span class="product-badge">New</span>
-              <div class="bottle-product"><i></i></div>
-            </div>
-            <div class="product-info">
-              <div><h3>Form Water Bottle</h3><p>Insulated for all-day hydration</p></div>
-              <strong>$32</strong>
-            </div>
-            <button class="add-button" data-product="Form Water Bottle" data-price="32">
-              <span>Add to bag</span>
-              <svg class="tote-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 8h14l1 12H4L5 8Z" />
-                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-              </svg>
-            </button>
-          </article>
-
-          <article class="product-card">
-            <div class="product-image image-three">
-              <div class="bag-product"><i></i></div>
-            </div>
-            <div class="product-info">
-              <div><h3>Everywhere Tote</h3><p>Lightweight, sturdy, goes with everything</p></div>
-              <strong>$38</strong>
-            </div>
-            <button class="add-button" data-product="Everywhere Tote" data-price="38">
-              <span>Add to bag</span>
-              <svg class="tote-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <path d="M5 8h14l1 12H4L5 8Z" />
-                <path d="M9 8V6a3 3 0 0 1 6 0v2" />
-              </svg>
-            </button>
-          </article>
         </div>
       </section>
 
@@ -263,12 +212,39 @@
         </label>
         <div class="product-form-row">
           <label>
+            Currency
+            <select name="currency">
+              <option value="PHP" selected>PHP</option>
+              <option value="USD">USD</option>
+            </select>
+          </label>
+          <label>
+            Status
+            <select name="status">
+              <option value="draft" selected>Draft</option>
+              <option value="active">Active</option>
+              <option value="archived">Archived</option>
+            </select>
+          </label>
+        </div>
+        <div class="product-form-row">
+          <label>
             Original price
             <input name="original_price" type="number" required min="0" step="0.01" />
           </label>
           <label>
             Selling price
             <input name="selling_price" type="number" required min="0" step="0.01" />
+          </label>
+        </div>
+        <div class="product-form-row">
+          <label>
+            Cost price
+            <input name="cost_price" type="number" min="0" step="0.01" />
+          </label>
+          <label>
+            SKU
+            <input name="sku" />
           </label>
         </div>
         <div class="product-form-row">
@@ -281,6 +257,10 @@
             <input name="stock_quantity" type="number" min="0" step="1" value="0" />
           </label>
         </div>
+        <label>
+          Tags
+          <input name="tags" placeholder="casual streetwear" />
+        </label>
         <div class="product-form-row">
           <label>
             Size
@@ -324,6 +304,20 @@
         </label>
         <div class="product-form-row">
           <label>
+            Supplier name
+            <input name="supplier_name" />
+          </label>
+          <label>
+            Supplier product ID
+            <input name="supplier_product_id" />
+          </label>
+        </div>
+        <label>
+          Supplier URL
+          <input name="supplier_url" type="url" />
+        </label>
+        <div class="product-form-row">
+          <label>
             Vibe
             <select name="vibe">
               <option value="None" selected>None</option>
@@ -341,10 +335,62 @@
             <input name="approx_deliver" placeholder="5-7 business days" />
           </label>
         </div>
+        <div class="product-form-row">
+          <label>
+            Shipping cost
+            <input name="shipping_cost" type="number" min="0" step="0.01" />
+          </label>
+          <label class="product-active-field">
+            <input name="free_shipping" type="checkbox" />
+            Free shipping
+          </label>
+        </div>
+        <div class="product-form-row">
+          <label>
+            Delivery minimum (days)
+            <input name="delivery_min_days" type="number" min="0" step="1" />
+          </label>
+          <label>
+            Delivery maximum (days)
+            <input name="delivery_max_days" type="number" min="0" step="1" />
+          </label>
+        </div>
+        <div class="product-form-row">
+          <label>
+            Weight (grams)
+            <input name="weight_grams" type="number" min="0" step="1" value="225" />
+          </label>
+          <label>
+            Length (cm)
+            <input name="package_length" type="number" min="0" step="1" value="30" />
+          </label>
+        </div>
+        <div class="product-form-row">
+          <label>
+            Width (cm)
+            <input name="package_width" type="number" min="0" step="1" value="21" />
+          </label>
+          <label>
+            Height (cm)
+            <input name="package_height" type="number" min="0" step="1" value="2" />
+          </label>
+        </div>
+        <label>
+          Meta title
+          <input name="meta_title" maxlength="255" />
+        </label>
+        <label>
+          Meta description
+          <textarea name="meta_description" rows="3"></textarea>
+        </label>
         <label>
           Additional images
           <input name="uploaded_images" type="file" accept="image/jpeg,image/png,image/webp" multiple />
           <small>Select one or more JPEG, PNG, or WebP images.</small>
+        </label>
+        <label>
+          Additional image description
+          <input name="uploaded_images_alt" maxlength="160" placeholder="Accessible description for uploaded images" />
         </label>
         <label>
           Store/supplier link
@@ -362,6 +408,11 @@
           Image
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />
         </label>
+        <fieldset class="variant-editor">
+          <legend>Product variants</legend>
+          <div class="variant-rows"></div>
+          <button class="add-variant-button" type="button">+ Add variant</button>
+        </fieldset>
         <p class="product-form-error" role="alert"></p>
         <button class="product-form-submit" type="submit">Add item</button>
       </form>

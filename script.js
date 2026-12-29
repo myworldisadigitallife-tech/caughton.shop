@@ -32,10 +32,60 @@ const productDialogClose = document.querySelector(".product-dialog-close");
 const productForm = document.querySelector(".product-form");
 const productFormError = document.querySelector(".product-form-error");
 const productFormSubmit = document.querySelector(".product-form-submit");
+const variantRows = document.querySelector(".variant-rows");
+const addVariantButton = document.querySelector(".add-variant-button");
 let authMode = "signin";
 const cart = new Map();
 let toastTimer;
 let editingProductId = null;
+
+const shippingDefaults = {
+  Shirts: { weight_grams: 225, package_length: 30, package_width: 21, package_height: 2 },
+  Pants: { weight_grams: 1700, package_length: 35, package_width: 27, package_height: 11 },
+  Footwear: { weight_grams: 1450, package_length: 34, package_width: 24, package_height: 14 },
+  Others: { weight_grams: 225, package_length: 30, package_width: 21, package_height: 2 },
+};
+
+function applyShippingDefaults(type) {
+  const defaults = shippingDefaults[type] || shippingDefaults.Others;
+  productForm.elements.weight_grams.value = defaults.weight_grams;
+  productForm.elements.package_length.value = defaults.package_length;
+  productForm.elements.package_width.value = defaults.package_width;
+  productForm.elements.package_height.value = defaults.package_height;
+}
+
+function defaultsForType(type) {
+  return shippingDefaults[type] || shippingDefaults.Others;
+}
+
+function addVariantRow(variant = {}) {
+  const row = document.createElement("div");
+  row.className = "variant-row";
+  row.innerHTML = `
+    <label>Size
+      <select name="variant_size">
+        <option value="">No size</option>
+        ${["XXS", "XS", "S", "M", "L", "XL", "XXL"]
+          .map((size) => `<option value="${size}">${size}</option>`)
+          .join("")}
+      </select>
+    </label>
+    <label>Color<input name="variant_color" /></label>
+    <label>SKU<input name="variant_sku" required /></label>
+    <label>Cost price<input name="variant_cost_price" type="number" min="0" step="0.01" /></label>
+    <label>Selling price<input name="variant_selling_price" type="number" min="0" step="0.01" required /></label>
+    <label>Stock quantity<input name="variant_stock_quantity" type="number" min="0" step="1" value="0" /></label>
+    <button class="remove-variant-button" type="button">Remove variant</button>
+  `;
+  row.querySelector('[name="variant_size"]').value = variant.size || "";
+  row.querySelector('[name="variant_color"]').value = variant.color || "";
+  row.querySelector('[name="variant_sku"]').value = variant.sku || "";
+  row.querySelector('[name="variant_cost_price"]').value = variant.cost_price || "";
+  row.querySelector('[name="variant_selling_price"]').value = variant.selling_price || "";
+  row.querySelector('[name="variant_stock_quantity"]').value = variant.stock_quantity ?? 0;
+  row.querySelector(".remove-variant-button").addEventListener("click", () => row.remove());
+  variantRows.append(row);
+}
 
 function getStoredUser() {
   const storedUser = window.localStorage.getItem("dropshippingUser");
@@ -80,7 +130,11 @@ function loadCart() {
         Number.isInteger(item.quantity) &&
         item.quantity > 0
       ) {
-        cart.set(name, { price: Number(item.price), quantity: item.quantity });
+        cart.set(name, {
+          price: Number(item.price),
+          currency: item.currency || "PHP",
+          quantity: item.quantity,
+        });
       }
     });
   } catch (error) {
@@ -137,6 +191,11 @@ function updateAccountState() {
   if (user?.role === "admin") loadAdminProducts();
 }
 
+function formatCartPrice(price, currency = "PHP") {
+  const amount = Number(price);
+  return `${currency} ${Number.isFinite(amount) ? amount.toFixed(2) : "0.00"}`;
+}
+
 async function loadAdminProducts() {
   try {
     adminStatus.textContent = "Loading products…";
@@ -172,7 +231,7 @@ function createAdminProductRow(product) {
   details.innerHTML = "<h3></h3><p></p>";
   details.querySelector("h3").textContent = product.name;
   details.querySelector("p").textContent =
-    `$${getProductPrice(product).toFixed(2)} • Stock: ${product.stock_quantity ?? product.stock ?? 0} • ${product.is_active ? "Active" : "Inactive"} • Uploaded by ${product.uploaded_by_name || "Unknown"} (${product.uploaded_ip || "IP unavailable"})`;
+    `${product.currency || "PHP"} ${getProductPrice(product).toFixed(2)} • ${product.status || (product.is_active ? "active" : "draft")} • Stock: ${product.total_stock ?? product.stock_quantity ?? product.stock ?? 0} • Uploaded by ${product.uploaded_by_name || "Unknown"}`;
 
   const actions = document.createElement("div");
   actions.className = "admin-product-actions";
@@ -221,12 +280,23 @@ function openProductForm(product = null) {
   productDialogTitle.textContent = product ? "Edit item" : "Add item";
   productFormSubmit.textContent = product ? "Save changes" : "Add item";
   productFormError.textContent = "";
+  variantRows.replaceChildren();
+  applyShippingDefaults(product?.type || "Others");
+  const existingVariants = product?.variants_detail || product?.variants || [];
+  if (existingVariants.length) {
+    existingVariants.forEach(addVariantRow);
+  }
   if (product) {
     productForm.elements.name.value = product.name;
     productForm.elements.description.value = product.description;
+    productForm.elements.currency.value = product.currency || "PHP";
+    productForm.elements.status.value = product.status || "draft";
     productForm.elements.original_price.value = product.original_price;
     productForm.elements.discounted_price.value = product.discounted_price || "";
     productForm.elements.selling_price.value = product.selling_price;
+    productForm.elements.cost_price.value = product.cost_price || "";
+    productForm.elements.sku.value = product.sku || "";
+    productForm.elements.tags.value = (product.tags || []).join(" ");
     const selectedSizes = Array.isArray(product.size)
       ? product.size
       : product.size
@@ -244,7 +314,25 @@ function openProductForm(product = null) {
     productForm.elements.uploaded_images.value = "";
     productForm.elements.store_link.value = product.store_link || "";
     productForm.elements.approx_deliver.value = product.approx_deliver || "";
+    productForm.elements.supplier_name.value = product.supplier_name || "";
+    productForm.elements.supplier_url.value = product.supplier_url || "";
+    productForm.elements.supplier_product_id.value = product.supplier_product_id || "";
+    productForm.elements.shipping_cost.value = product.shipping_cost || "";
+    productForm.elements.free_shipping.checked = Boolean(product.free_shipping);
+    productForm.elements.delivery_min_days.value = product.delivery_min_days ?? "";
+    productForm.elements.delivery_max_days.value = product.delivery_max_days ?? "";
+    productForm.elements.weight_grams.value =
+      product.weight_grams ?? defaultsForType(product.type).weight_grams;
+    productForm.elements.package_length.value =
+      product.package_length ?? defaultsForType(product.type).package_length;
+    productForm.elements.package_width.value =
+      product.package_width ?? defaultsForType(product.type).package_width;
+    productForm.elements.package_height.value =
+      product.package_height ?? defaultsForType(product.type).package_height;
+    productForm.elements.meta_title.value = product.meta_title || "";
+    productForm.elements.meta_description.value = product.meta_description || "";
     productForm.elements.is_active.checked = product.is_active;
+    applyShippingDefaults(product.type || "Others");
     productForm.elements.uploaded_by.value = product.uploaded_by_name || currentUser?.username || "";
   }
   productForm.elements.image.value = "";
@@ -253,7 +341,11 @@ function openProductForm(product = null) {
 
 adminAddButton.addEventListener("click", () => openProductForm());
 headerAddItemButton.addEventListener("click", () => openProductForm());
+productForm.elements.type.addEventListener("change", (event) => {
+  applyShippingDefaults(event.target.value);
+});
 productDialogClose.addEventListener("click", () => productDialog.close());
+addVariantButton.addEventListener("click", () => addVariantRow());
 productDialog.addEventListener("click", (event) => {
   if (event.target === productDialog) productDialog.close();
 });
@@ -268,6 +360,15 @@ productForm.addEventListener("submit", async (event) => {
   const uploadedImages = [...productForm.elements.uploaded_images.files];
   formData.delete("uploaded_images");
   uploadedImages.forEach((file) => formData.append("uploaded_images", file));
+  const variants = [...variantRows.querySelectorAll(".variant-row")].map((row) => ({
+    size: row.querySelector('[name="variant_size"]').value,
+    color: row.querySelector('[name="variant_color"]').value,
+    sku: row.querySelector('[name="variant_sku"]').value,
+    cost_price: row.querySelector('[name="variant_cost_price"]').value || null,
+    selling_price: row.querySelector('[name="variant_selling_price"]').value,
+    stock_quantity: row.querySelector('[name="variant_stock_quantity"]').value || 0,
+  })).filter((variant) => variant.sku && variant.selling_price);
+  formData.set("variants", JSON.stringify(variants));
   const image = productForm.elements.image.files[0];
   const invalidImage = [...uploadedImages, ...(image ? [image] : [])].find(
     (file) => file.size > 5 * 1024 * 1024,
@@ -287,6 +388,28 @@ productForm.addEventListener("submit", async (event) => {
     .split(/\s+/)
     .filter(Boolean);
   formData.set("colors", JSON.stringify(colors));
+  const tags = String(formData.get("tags") || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  formData.set("tags", JSON.stringify(tags));
+  formData.set(
+    "free_shipping",
+    productForm.elements.free_shipping.checked ? "true" : "false",
+  );
+  ["cost_price", "shipping_cost"].forEach((field) => {
+    if (!formData.get(field)) formData.delete(field);
+  });
+  [
+    "delivery_min_days",
+    "delivery_max_days",
+    "weight_grams",
+    "package_length",
+    "package_width",
+    "package_height",
+  ].forEach((field) => {
+    if (!formData.get(field)) formData.delete(field);
+  });
 
   try {
     if (editingProductId) {
@@ -388,12 +511,14 @@ function createProductCard(product) {
   info.innerHTML = `<div><h3></h3><p></p></div><strong></strong>`;
   info.querySelector("h3").textContent = product.name;
   info.querySelector("p").textContent = product.description || "Trending supplier find";
-  info.querySelector("strong").textContent = `$${getProductPrice(product).toFixed(2)}`;
+  info.querySelector("strong").textContent =
+    `${product.currency || "PHP"} ${getProductPrice(product).toFixed(2)}`;
 
   const button = document.createElement("button");
   button.className = "add-button";
   button.dataset.product = product.name;
   button.dataset.price = String(getProductPrice(product));
+  button.dataset.currency = product.currency || "PHP";
   button.innerHTML = `
     <span>Add to bag</span>
     <svg class="tote-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -411,8 +536,10 @@ function addToCart(button) {
   const name = button.dataset.product;
   const existing = cart.get(name);
   const price = Number(button.dataset.price);
+  const currency = button.dataset.currency || "PHP";
   cart.set(name, {
     price: Number.isFinite(price) ? price : 0,
+    currency,
     quantity: existing ? existing.quantity + 1 : 1,
   });
   bagCount.textContent = [...cart.values()].reduce((sum, item) => sum + item.quantity, 0);
@@ -453,7 +580,7 @@ function renderCart() {
     total += item.price * item.quantity;
     const row = document.createElement("div");
     row.className = "cart-item";
-    row.innerHTML = `<span>${name}<br><small>Qty ${item.quantity}</small></span><strong>$${(item.price * item.quantity).toFixed(2)}</strong><button aria-label="Remove ${name}">Remove</button>`;
+    row.innerHTML = `<span>${name}<br><small>Qty ${item.quantity}</small></span><strong>${formatCartPrice(item.price * item.quantity, item.currency)}</strong><button aria-label="Remove ${name}">Remove</button>`;
     row.querySelector("button").addEventListener("click", () => {
       cart.delete(name);
       bagCount.textContent = [...cart.values()].reduce((sum, entry) => sum + entry.quantity, 0);
@@ -463,7 +590,7 @@ function renderCart() {
     cartItems.append(row);
   });
 
-  cartTotal.textContent = `$${total.toFixed(2)}`;
+  cartTotal.textContent = formatCartPrice(total, [...cart.values()][0]?.currency || "PHP");
   checkoutButton.disabled = !cart.size;
 }
 
