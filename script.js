@@ -212,7 +212,6 @@ function openProductForm(product = null) {
   productForm.reset();
   const currentUser = getStoredUser();
   productForm.elements.uploaded_by.value = currentUser?.username || "";
-  productForm.elements.uploaded_ip.value = product?.uploaded_ip || "Captured automatically";
   productDialogTitle.textContent = product ? "Edit item" : "Add item";
   productFormSubmit.textContent = product ? "Save changes" : "Add item";
   productFormError.textContent = "";
@@ -222,8 +221,15 @@ function openProductForm(product = null) {
     productForm.elements.original_price.value = product.original_price;
     productForm.elements.discounted_price.value = product.discounted_price || "";
     productForm.elements.selling_price.value = product.selling_price;
-    productForm.elements.size.value = product.size || "";
-    productForm.elements.colors.value = JSON.stringify(product.colors || []);
+    const selectedSizes = Array.isArray(product.size)
+      ? product.size
+      : product.size
+        ? [product.size]
+        : [];
+    [...productForm.elements.size.options].forEach((option) => {
+      option.selected = selectedSizes.includes(option.value);
+    });
+    productForm.elements.colors.value = (product.colors || []).join(" ");
     productForm.elements.sex.value = product.sex || "Unisex";
     productForm.elements.type.value = product.type || "Others";
     productForm.elements.other_type.value = product.other_type || "";
@@ -258,8 +264,17 @@ productForm.addEventListener("submit", async (event) => {
     return;
   }
   formData.set("is_active", productForm.elements.is_active.checked ? "true" : "false");
+  formData.set(
+    "size",
+    JSON.stringify([...productForm.elements.size.selectedOptions].map((option) => option.value)),
+  );
+  const colors = String(formData.get("colors") || "")
+    .trim()
+    .split(/\s+/)
+    .filter(Boolean);
+  formData.set("colors", JSON.stringify(colors));
 
-  ["colors", "images"].forEach((field) => {
+  ["images"].forEach((field) => {
     const value = formData.get(field);
     if (!value) {
       formData.delete(field);

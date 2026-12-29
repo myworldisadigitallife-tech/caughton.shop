@@ -284,8 +284,7 @@
         <div class="product-form-row">
           <label>
             Size
-            <select name="size">
-              <option value="">No size</option>
+            <select name="size" multiple size="7">
               <option value="XXS">XXS</option>
               <option value="XS">XS</option>
               <option value="S">S</option>
@@ -297,7 +296,7 @@
           </label>
           <label>
             Colors
-            <input name="colors" placeholder='["Black","White"]' />
+            <input name="colors" placeholder="Black White" />
           </label>
         </div>
         <div class="product-form-row">
@@ -354,16 +353,10 @@
           <input name="is_active" type="checkbox" checked />
           Active and visible to customers
         </label>
-        <div class="product-form-row">
-          <label>
-            Uploaded by
-            <input name="uploaded_by" readonly />
-          </label>
-          <label>
-            Upload IP address
-            <input name="uploaded_ip" readonly placeholder="Captured automatically" />
-          </label>
-        </div>
+        <label>
+          Uploaded by
+          <input name="uploaded_by" readonly />
+        </label>
         <label>
           Image
           <input name="image" type="file" accept="image/jpeg,image/png,image/webp" />

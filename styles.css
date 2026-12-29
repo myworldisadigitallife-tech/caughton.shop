@@ -129,6 +129,11 @@ body, .site-header, .auth-dialog, .cart-dialog {
   cursor:not-allowed;
 }
 .product-form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.product-form select[multiple] {
+  min-height:168px;
+  padding:8px;
+}
+.product-form select[multiple] option { padding:5px 7px; }
 .product-active-field { grid-template-columns:auto 1fr; align-items:center; }
 .product-form-error { min-height:18px; margin:0; color:#b43d25; font-size:12px; }
 .product-form-submit { border:0; background:var(--ink); color:var(--paper); padding:15px; cursor:pointer; }
