@@ -192,6 +192,17 @@ function defaultsForType(type) {
 }
 
 function addVariantRow(variant = {}) {
+  const previousRow = variantRows.lastElementChild;
+  const inherited = previousRow
+    ? {
+        size: previousRow.querySelector('[name="variant_size"]').value,
+        color: previousRow.querySelector('[name="variant_color"]').value,
+        cost_price: previousRow.querySelector('[name="variant_cost_price"]').value,
+        selling_price: previousRow.querySelector('[name="variant_selling_price"]').value,
+        stock_quantity: previousRow.querySelector('[name="variant_stock_quantity"]').value,
+      }
+    : {};
+  const values = Object.keys(variant).length ? variant : inherited;
   const row = document.createElement("div");
   row.className = "variant-row";
   row.innerHTML = `
@@ -210,14 +221,40 @@ function addVariantRow(variant = {}) {
     <label>Stock quantity<input name="variant_stock_quantity" type="number" min="0" step="1" value="0" /></label>
     <button class="remove-variant-button" type="button">Remove variant</button>
   `;
-  row.querySelector('[name="variant_size"]').value = variant.size || "";
-  row.querySelector('[name="variant_color"]').value = variant.color || "";
-  row.querySelector('[name="variant_sku"]').value = variant.sku || "";
-  row.querySelector('[name="variant_cost_price"]').value = variant.cost_price || "";
-  row.querySelector('[name="variant_selling_price"]').value = variant.selling_price || "";
-  row.querySelector('[name="variant_stock_quantity"]').value = variant.stock_quantity ?? 0;
+  row.querySelector('[name="variant_size"]').value = values.size || "";
+  row.querySelector('[name="variant_color"]').value = values.color || "";
+  row.querySelector('[name="variant_sku"]').value =
+    variant.sku ||
+    (previousRow ? generateVariantSku(values) : "");
+  row.querySelector('[name="variant_cost_price"]').value = values.cost_price || "";
+  row.querySelector('[name="variant_selling_price"]').value = values.selling_price || "";
+  row.querySelector('[name="variant_stock_quantity"]').value =
+    values.stock_quantity ?? 0;
   row.querySelector(".remove-variant-button").addEventListener("click", () => row.remove());
   variantRows.append(row);
+
+  const skuInput = row.querySelector('[name="variant_sku"]');
+  const refreshSku = () => {
+    if (row.dataset.skuEdited !== "true") {
+      skuInput.value = generateVariantSku({
+        color: row.querySelector('[name="variant_color"]').value,
+        size: row.querySelector('[name="variant_size"]').value,
+      });
+    }
+  };
+  skuInput.addEventListener("input", () => {
+    row.dataset.skuEdited = "true";
+  });
+  row.querySelector('[name="variant_color"]').addEventListener("input", refreshSku);
+  row.querySelector('[name="variant_size"]').addEventListener("change", refreshSku);
+}
+
+function generateVariantSku(values) {
+  const productSku = productForm.elements.sku.value.trim();
+  const color = values.color || "";
+  const size = values.size || "";
+  const suffix = [color, size].filter(Boolean).join("-");
+  return [productSku || "PRODUCT", suffix].filter(Boolean).join("-").toUpperCase();
 }
 
 function getStoredUser() {
