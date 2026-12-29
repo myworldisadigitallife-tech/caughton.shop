@@ -384,8 +384,8 @@ h1 em, h2 em { font-weight: 500; color: var(--luxury-blue); }
   color: var(--muted);
 }
 .primary-button {
-  background: var(--ink);
-  color: white;
+  background: var(--deep-blue);
+  color: #ffffff;
   padding: 18px 22px;
   min-width: 224px;
   display: flex;
@@ -394,6 +394,14 @@ h1 em, h2 em { font-weight: 500; color: var(--luxury-blue); }
   transition: background .2s, transform .2s;
 }
 .primary-button:hover { background: var(--luxury-blue); color:white; transform: translateY(-2px); }
+:root[data-theme="dark"] .primary-button {
+  background: #eef4fa;
+  color: #0d1f33;
+}
+:root[data-theme="dark"] .primary-button:hover {
+  background: #86a7ca;
+  color: #07111d;
+}
 .hero-proof { display: flex; align-items: center; gap: 14px; margin-top: 54px; }
 .hero-proof p { margin: 0; font-size: 11px; line-height: 1.4; color: rgba(23,51,43,.65); }
 .hero-proof strong { color: var(--ink); }
@@ -736,6 +744,43 @@ footer p:last-child { text-align:right; opacity:.6; }
   padding:16px;
   cursor:pointer;
 }
+.checkout-dialog {
+  border:0;
+  padding:0;
+  width:min(520px,calc(100% - 32px));
+  max-height:90vh;
+  background:var(--paper);
+  color:var(--ink);
+}
+.checkout-dialog::backdrop { background:rgba(13,31,51,.58); }
+.checkout-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:24px;
+  border-bottom:1px solid var(--line);
+}
+.checkout-header h2 { font-size:32px; }
+.checkout-close { border:0; background:none; color:var(--ink); font-size:30px; cursor:pointer; }
+.checkout-form, .address-form { display:grid; gap:14px; padding:24px; }
+.checkout-form label, .address-form label { display:grid; gap:7px; font-size:12px; font-weight:600; }
+.checkout-form select, .address-form input {
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--ink);
+  padding:12px;
+  font:inherit;
+}
+.checkout-status { min-height:18px; margin:0; color:var(--muted); font-size:12px; }
+.checkout-submit, .add-address-button {
+  border:0;
+  background:var(--ink);
+  color:var(--paper);
+  padding:14px;
+  cursor:pointer;
+}
+.address-form { border-top:1px solid var(--line); }
+.address-form h3 { margin:0; font-family:"Fraunces"; font-size:24px; }
 .empty-cart { opacity:.65; font-size:14px; }
 
 @media (max-width: 900px) {

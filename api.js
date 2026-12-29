@@ -149,6 +149,52 @@
       });
     },
 
+    addresses() {
+      return this.request("/api/dropshipping/addresses/");
+    },
+
+    createAddress(payload) {
+      return this.request("/api/dropshipping/addresses/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
+    checkout(items, addressId, idempotencyKey) {
+      return this.request("/api/dropshipping/checkout/", {
+        method: "POST",
+        headers: { "Idempotency-Key": idempotencyKey },
+        body: JSON.stringify({
+          address_id: addressId,
+          items,
+        }),
+      });
+    },
+
+    createPaymentIntent(orderId, provider = "provider", currency = "PHP") {
+      const requestId =
+        typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+      return this.request("/api/dropshipping/payments/intents/", {
+        method: "POST",
+        headers: {
+          "Idempotency-Key": `payment-${orderId}-${requestId}`,
+        },
+        body: JSON.stringify({
+          order_id: orderId,
+          provider,
+          currency,
+        }),
+      });
+    },
+
+    confirmPayment(paymentId) {
+      return this.request(`/api/dropshipping/payments/${paymentId}/confirm/`, {
+        method: "POST",
+      });
+    },
+
     saveSession(auth) {
       window.localStorage.setItem("dropshippingAccess", auth.access);
       window.localStorage.setItem("dropshippingRefresh", auth.refresh);

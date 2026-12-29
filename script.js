@@ -6,6 +6,12 @@ const cartClose = document.querySelector(".cart-close");
 const cartItems = document.querySelector(".cart-items");
 const cartTotal = document.querySelector("#cart-total");
 const checkoutButton = document.querySelector(".checkout-button");
+const checkoutDialog = document.querySelector(".checkout-dialog");
+const checkoutClose = document.querySelector(".checkout-close");
+const checkoutForm = document.querySelector(".checkout-form");
+const addressForm = document.querySelector(".address-form");
+const checkoutStatus = document.querySelector(".checkout-status");
+const checkoutSubmit = document.querySelector(".checkout-submit");
 const accountButton = document.querySelector(".account-button");
 const headerSignoutButton = document.querySelector(".header-signout-button");
 const headerAddItemButton = document.querySelector(".header-add-item-button");
@@ -38,6 +44,133 @@ let authMode = "signin";
 const cart = new Map();
 let toastTimer;
 let editingProductId = null;
+
+async function loadAddresses() {
+  const select = checkoutForm.elements.address_id;
+  select.replaceChildren(new Option("Select an address", ""));
+  const addresses = await window.dropshippingApi.addresses();
+  const items = addresses.results || addresses;
+  items.forEach((address) => {
+    const option = new Option(
+      `${address.label}: ${address.recipient_name}, ${address.line1}`,
+      address.id,
+    );
+    option.selected = address.is_default;
+    select.append(option);
+  });
+}
+
+async function openCheckout() {
+  if (!getStoredUser()) {
+    cartDialog.close();
+    accountButton.click();
+    toast.textContent = "Please sign in to checkout.";
+    toast.classList.add("visible");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toast.classList.remove("visible"), 2600);
+    return;
+  }
+  checkoutStatus.textContent = "";
+  checkoutDialog.showModal();
+  try {
+    await loadAddresses();
+  } catch (error) {
+    checkoutStatus.textContent = error.message;
+  }
+}
+
+addressForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  const submit = addressForm.querySelector(".add-address-button");
+  submit.disabled = true;
+  try {
+    const payload = Object.fromEntries(new FormData(addressForm));
+    payload.country = payload.country.toUpperCase();
+    payload.is_default = addressForm.elements.is_default.checked;
+    await window.dropshippingApi.createAddress(payload);
+    addressForm.reset();
+    await loadAddresses();
+    checkoutStatus.textContent = "Address saved.";
+  } catch (error) {
+    checkoutStatus.textContent = error.message;
+  } finally {
+    submit.disabled = false;
+  }
+});
+
+checkoutClose.addEventListener("click", () => checkoutDialog.close());
+checkoutDialog.addEventListener("click", (event) => {
+  if (event.target === checkoutDialog) checkoutDialog.close();
+});
+checkoutForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  checkoutSubmit.disabled = true;
+  checkoutStatus.textContent = "Creating order…";
+  try {
+    const items = [...cart].map(([, item]) => ({
+      product_id: item.productId,
+      quantity: item.quantity,
+    }));
+    if (items.some((item) => !item.product_id)) {
+      throw new Error("One or more bag items are no longer available.");
+    }
+    const order = await window.dropshippingApi.checkout(
+      items,
+      Number(checkoutForm.elements.address_id.value),
+      `checkout-${typeof crypto.randomUUID === "function" ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(36).slice(2)}`}`,
+    );
+    const currency = [...cart.values()][0]?.currency || "PHP";
+    checkoutStatus.textContent = "Creating payment intent…";
+    const payment = await window.dropshippingApi.createPaymentIntent(
+      order.id,
+      "provider",
+      currency,
+    );
+    await window.dropshippingApi.confirmPayment(payment.id);
+    cart.clear();
+    saveCart();
+    renderCart();
+    checkoutStatus.textContent = `Order #${order.id} and payment confirmed.`;
+    setTimeout(() => checkoutDialog.close(), 1800);
+  } catch (error) {
+    checkoutStatus.textContent = error.message;
+  } finally {
+    checkoutSubmit.disabled = false;
+  }
+});
+let skuWasEdited = false;
+
+function generateSku() {
+  const name = productForm.elements.name.value.trim();
+  const color = String(productForm.elements.colors.value || "")
+    .trim()
+    .split(/\s+/)[0] || "";
+  const size = [...productForm.querySelectorAll('[name="size"]:checked')]
+    .map((checkbox) => checkbox.value)
+    .join("-");
+  const base = [name, color, size]
+    .filter(Boolean)
+    .join("-")
+    .normalize("NFKD")
+    .replace(/[^\w\s-]/g, "")
+    .trim()
+    .replace(/[\s_-]+/g, "-")
+    .toUpperCase();
+  return base || "PRODUCT";
+}
+
+function updateGeneratedSku() {
+  if (!skuWasEdited) productForm.elements.sku.value = generateSku();
+}
+
+productForm.elements.name.addEventListener("input", updateGeneratedSku);
+productForm.elements.colors.addEventListener("input", updateGeneratedSku);
+productForm.querySelectorAll('[name="size"]').forEach((checkbox) => {
+  checkbox.addEventListener("change", updateGeneratedSku);
+});
+productForm.elements.sku.addEventListener("input", () => {
+  skuWasEdited = productForm.elements.sku.value.trim() !== "";
+});
 
 const shippingDefaults = {
   Shirts: { weight_grams: 225, package_length: 30, package_width: 21, package_height: 2 },
@@ -133,6 +266,7 @@ function loadCart() {
         cart.set(name, {
           price: Number(item.price),
           currency: item.currency || "PHP",
+          productId: item.productId || null,
           quantity: item.quantity,
         });
       }
@@ -275,6 +409,7 @@ function createAdminProductRow(product) {
 function openProductForm(product = null) {
   editingProductId = product?.id || null;
   productForm.reset();
+  skuWasEdited = Boolean(product?.sku);
   const currentUser = getStoredUser();
   productForm.elements.uploaded_by.value = currentUser?.username || "";
   productDialogTitle.textContent = product ? "Edit item" : "Add item";
@@ -334,6 +469,8 @@ function openProductForm(product = null) {
     productForm.elements.is_active.checked = product.is_active;
     applyShippingDefaults(product.type || "Others");
     productForm.elements.uploaded_by.value = product.uploaded_by_name || currentUser?.username || "";
+  } else {
+    updateGeneratedSku();
   }
   productForm.elements.image.value = "";
   productDialog.showModal();
@@ -519,6 +656,7 @@ function createProductCard(product) {
   button.dataset.product = product.name;
   button.dataset.price = String(getProductPrice(product));
   button.dataset.currency = product.currency || "PHP";
+  button.dataset.productId = product.id;
   button.innerHTML = `
     <span>Add to bag</span>
     <svg class="tote-icon" viewBox="0 0 24 24" aria-hidden="true">
@@ -537,9 +675,11 @@ function addToCart(button) {
   const existing = cart.get(name);
   const price = Number(button.dataset.price);
   const currency = button.dataset.currency || "PHP";
+  const productId = Number(button.dataset.productId) || null;
   cart.set(name, {
     price: Number.isFinite(price) ? price : 0,
     currency,
+    productId,
     quantity: existing ? existing.quantity + 1 : 1,
   });
   bagCount.textContent = [...cart.values()].reduce((sum, item) => sum + item.quantity, 0);
@@ -603,10 +743,7 @@ cartDialog.addEventListener("click", (event) => {
   if (event.target === cartDialog) cartDialog.close();
 });
 checkoutButton.addEventListener("click", () => {
-  toast.textContent = "Checkout is ready to connect to a payment provider.";
-  toast.classList.add("visible");
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => toast.classList.remove("visible"), 2600);
+  openCheckout();
 });
 
 updateAccountState();

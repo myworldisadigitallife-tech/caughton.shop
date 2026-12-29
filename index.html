@@ -196,6 +196,46 @@
       </div>
     </dialog>
 
+    <dialog class="checkout-dialog" aria-labelledby="checkout-title">
+      <div class="checkout-header">
+        <h2 id="checkout-title">Checkout</h2>
+        <button class="checkout-close" type="button" aria-label="Close checkout">×</button>
+      </div>
+      <form class="checkout-form">
+        <label>
+          Shipping address
+          <select name="address_id" required>
+            <option value="">Select an address</option>
+          </select>
+        </label>
+        <p class="checkout-status" role="status"></p>
+        <button class="checkout-submit" type="submit">Place order</button>
+      </form>
+      <form class="address-form">
+        <h3>Add shipping address</h3>
+        <div class="product-form-row">
+          <label>Label<input name="label" value="Home" required /></label>
+          <label>Recipient name<input name="recipient_name" required /></label>
+        </div>
+        <label>Phone<input name="phone" required /></label>
+        <label>Address line 1<input name="line1" required /></label>
+        <label>Address line 2<input name="line2" /></label>
+        <div class="product-form-row">
+          <label>City<input name="city" required /></label>
+          <label>Region/state<input name="region" required /></label>
+        </div>
+        <div class="product-form-row">
+          <label>Postal code<input name="postal_code" required /></label>
+          <label>Country<input name="country" maxlength="2" required placeholder="US" /></label>
+        </div>
+        <label class="product-active-field">
+          <input name="is_default" type="checkbox" />
+          Make default
+        </label>
+        <button class="add-address-button" type="submit">Save address</button>
+      </form>
+    </dialog>
+
     <dialog class="product-dialog" aria-labelledby="product-dialog-title">
       <div class="product-dialog-header">
         <h2 id="product-dialog-title">Add item</h2>
@@ -244,7 +284,7 @@
           </label>
           <label>
             SKU
-            <input name="sku" />
+            <input name="sku" placeholder="Generated automatically" />
           </label>
         </div>
         <div class="product-form-row">
