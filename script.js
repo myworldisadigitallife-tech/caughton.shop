@@ -8,6 +8,7 @@ const cartTotal = document.querySelector("#cart-total");
 const checkoutButton = document.querySelector(".checkout-button");
 const accountButton = document.querySelector(".account-button");
 const headerSignoutButton = document.querySelector(".header-signout-button");
+const headerAddItemButton = document.querySelector(".header-add-item-button");
 const authDialog = document.querySelector(".auth-dialog");
 const authClose = document.querySelector(".auth-close");
 const authTabs = document.querySelectorAll(".auth-tab");
@@ -21,9 +22,20 @@ const authUserName = document.querySelector(".auth-user-name");
 const signoutButton = document.querySelector(".signout-button");
 const themeToggle = document.querySelector(".theme-toggle");
 const themeIcon = document.querySelector(".theme-icon");
+const adminPanel = document.querySelector("#admin-panel");
+const adminProductList = document.querySelector(".admin-product-list");
+const adminStatus = document.querySelector(".admin-status");
+const adminAddButton = document.querySelector(".admin-add-button");
+const productDialog = document.querySelector(".product-dialog");
+const productDialogTitle = document.querySelector("#product-dialog-title");
+const productDialogClose = document.querySelector(".product-dialog-close");
+const productForm = document.querySelector(".product-form");
+const productFormError = document.querySelector(".product-form-error");
+const productFormSubmit = document.querySelector(".product-form-submit");
 let authMode = "signin";
 const cart = new Map();
 let toastTimer;
+let editingProductId = null;
 
 function getStoredUser() {
   const storedUser = window.localStorage.getItem("dropshippingUser");
@@ -69,8 +81,6 @@ function loadCart() {
     console.warn("Could not restore bag items.", error);
   }
   bagCount.textContent = [...cart.values()].reduce((sum, item) => sum + item.quantity, 0);
-  updateAccountState();
-  loadLiveCatalog();
 }
 
 function applyTheme(theme) {
@@ -111,12 +121,176 @@ function updateAccountState() {
   const user = getStoredUser();
   accountButton.hidden = Boolean(user);
   headerSignoutButton.hidden = !user;
+  headerAddItemButton.hidden = user?.role !== "admin";
   authSession.hidden = !user;
   authForm.hidden = Boolean(user);
   document.querySelector(".auth-tabs").hidden = Boolean(user);
   authUserName.textContent = user ? user.username : "";
   loadCart();
+  adminPanel.hidden = user?.role !== "admin";
+  if (user?.role === "admin") loadAdminProducts();
 }
+
+async function loadAdminProducts() {
+  try {
+    adminStatus.textContent = "Loading products…";
+    const data = await window.dropshippingApi.adminProducts();
+    const products = data.results || data;
+    adminProductList.replaceChildren();
+    if (!Array.isArray(products) || !products.length) {
+      adminStatus.textContent = "No products yet.";
+      return;
+    }
+    adminStatus.textContent = `${products.length} product${products.length === 1 ? "" : "s"}`;
+    products.forEach((product) => adminProductList.append(createAdminProductRow(product)));
+  } catch (error) {
+    adminStatus.textContent = error.message;
+  }
+}
+
+function createAdminProductRow(product) {
+  const row = document.createElement("div");
+  row.className = "admin-product-row";
+
+  const image = product.image_url
+    ? Object.assign(document.createElement("img"), {
+        src: product.image_url,
+        alt: product.name,
+      })
+    : Object.assign(document.createElement("div"), {
+        className: "admin-product-placeholder",
+        textContent: "No image",
+      });
+
+  const details = document.createElement("div");
+  details.innerHTML = "<h3></h3><p></p>";
+  details.querySelector("h3").textContent = product.name;
+  details.querySelector("p").textContent =
+    `$${Number(product.selling_price ?? product.price).toFixed(2)} • Stock: ${product.stock_quantity ?? product.stock ?? 0} • ${product.is_active ? "Active" : "Inactive"} • Uploaded by ${product.uploaded_by_name || "Unknown"} (${product.uploaded_ip || "IP unavailable"})`;
+
+  const actions = document.createElement("div");
+  actions.className = "admin-product-actions";
+  const edit = document.createElement("button");
+  edit.type = "button";
+  edit.textContent = "Edit";
+  edit.addEventListener("click", () => openProductForm(product));
+  const toggle = document.createElement("button");
+  toggle.type = "button";
+  toggle.textContent = product.is_active ? "Deactivate" : "Activate";
+  toggle.addEventListener("click", async () => {
+    try {
+      await window.dropshippingApi.updateProduct(product.id, {
+        is_active: !product.is_active,
+      });
+      await loadAdminProducts();
+      await loadLiveCatalog();
+    } catch (error) {
+      adminStatus.textContent = error.message;
+    }
+  });
+  const remove = document.createElement("button");
+  remove.type = "button";
+  remove.className = "delete-product";
+  remove.textContent = "Delete";
+  remove.addEventListener("click", async () => {
+    if (!window.confirm(`Delete "${product.name}"?`)) return;
+    try {
+      await window.dropshippingApi.deleteProduct(product.id);
+      await loadAdminProducts();
+      await loadLiveCatalog();
+    } catch (error) {
+      adminStatus.textContent = error.message;
+    }
+  });
+  actions.append(edit, toggle, remove);
+  row.append(image, details, actions);
+  return row;
+}
+
+function openProductForm(product = null) {
+  editingProductId = product?.id || null;
+  productForm.reset();
+  const currentUser = getStoredUser();
+  productForm.elements.uploaded_by.value = currentUser?.username || "";
+  productForm.elements.uploaded_ip.value = product?.uploaded_ip || "Captured automatically";
+  productDialogTitle.textContent = product ? "Edit item" : "Add item";
+  productFormSubmit.textContent = product ? "Save changes" : "Add item";
+  productFormError.textContent = "";
+  if (product) {
+    productForm.elements.name.value = product.name;
+    productForm.elements.description.value = product.description;
+    productForm.elements.original_price.value = product.original_price;
+    productForm.elements.discounted_price.value = product.discounted_price || "";
+    productForm.elements.selling_price.value = product.selling_price;
+    productForm.elements.size.value = product.size || "";
+    productForm.elements.colors.value = JSON.stringify(product.colors || []);
+    productForm.elements.sex.value = product.sex || "Unisex";
+    productForm.elements.type.value = product.type || "Others";
+    productForm.elements.other_type.value = product.other_type || "";
+    productForm.elements.vibe.value = product.vibe || "None";
+    productForm.elements.stock_quantity.value = product.stock_quantity ?? 0;
+    productForm.elements.images.value = JSON.stringify(product.images || []);
+    productForm.elements.store_link.value = product.store_link || "";
+    productForm.elements.approx_deliver.value = product.approx_deliver || "";
+    productForm.elements.is_active.checked = product.is_active;
+    productForm.elements.uploaded_by.value = product.uploaded_by_name || currentUser?.username || "";
+  }
+  productForm.elements.image.value = "";
+  productDialog.showModal();
+}
+
+adminAddButton.addEventListener("click", () => openProductForm());
+headerAddItemButton.addEventListener("click", () => openProductForm());
+productDialogClose.addEventListener("click", () => productDialog.close());
+productDialog.addEventListener("click", (event) => {
+  if (event.target === productDialog) productDialog.close();
+});
+productForm.addEventListener("submit", async (event) => {
+  event.preventDefault();
+  productFormError.textContent = "";
+  productFormSubmit.disabled = true;
+  const formData = new FormData(productForm);
+  if (!formData.get("image")?.size) formData.delete("image");
+  const image = productForm.elements.image.files[0];
+  if (image && image.size > 5 * 1024 * 1024) {
+    productFormError.textContent = "The primary image must be 5 MB or smaller.";
+    productFormSubmit.disabled = false;
+    return;
+  }
+  formData.set("is_active", productForm.elements.is_active.checked ? "true" : "false");
+
+  ["colors", "images"].forEach((field) => {
+    const value = formData.get(field);
+    if (!value) {
+      formData.delete(field);
+      return;
+    }
+    try {
+      const parsed = JSON.parse(value);
+      formData.set(field, JSON.stringify(Array.isArray(parsed) ? parsed : []));
+    } catch {
+      productFormError.textContent = `${field} must be a valid JSON array.`;
+      productFormSubmit.disabled = false;
+      return;
+    }
+  });
+  if (productFormError.textContent) return;
+
+  try {
+    if (editingProductId) {
+      await window.dropshippingApi.updateProduct(editingProductId, formData, "PATCH");
+    } else {
+      await window.dropshippingApi.createProduct(formData);
+    }
+    productDialog.close();
+    await loadAdminProducts();
+    await loadLiveCatalog();
+  } catch (error) {
+    productFormError.textContent = error.message;
+  } finally {
+    productFormSubmit.disabled = false;
+  }
+});
 
 accountButton.addEventListener("click", () => {
   setAuthMode("signin");
@@ -202,7 +376,7 @@ function createProductCard(product) {
   info.innerHTML = `<div><h3></h3><p></p></div><strong></strong>`;
   info.querySelector("h3").textContent = product.name;
   info.querySelector("p").textContent = product.description || "Trending supplier find";
-  info.querySelector("strong").textContent = `$${Number(product.price).toFixed(2)}`;
+  info.querySelector("strong").textContent = `$${Number(product.selling_price ?? product.price).toFixed(2)}`;
 
   const button = document.createElement("button");
   button.className = "add-button";
@@ -295,4 +469,5 @@ checkoutButton.addEventListener("click", () => {
   toastTimer = setTimeout(() => toast.classList.remove("visible"), 2600);
 });
 
-renderCart();
+updateAccountState();
+loadLiveCatalog();

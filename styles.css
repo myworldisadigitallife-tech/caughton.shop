@@ -44,6 +44,104 @@ body, .site-header, .auth-dialog, .cart-dialog {
   transition:background-color .25s ease, color .25s ease;
 }
 
+.admin-panel {
+  padding:70px 5vw;
+  background:var(--cream);
+  border-bottom:1px solid var(--line);
+}
+.admin-heading {
+  display:flex;
+  justify-content:space-between;
+  align-items:end;
+  gap:24px;
+  margin-bottom:24px;
+}
+.admin-heading h2 { font-size:clamp(36px,4vw,58px); }
+.admin-add-button {
+  border:0;
+  background:var(--ink);
+  color:var(--paper);
+  padding:14px 18px;
+  cursor:pointer;
+}
+.admin-status { min-height:20px; font-size:13px; color:var(--muted); }
+.admin-product-list { display:grid; gap:12px; }
+.admin-product-row {
+  display:grid;
+  grid-template-columns:70px 1fr auto;
+  gap:18px;
+  align-items:center;
+  background:var(--surface);
+  border:1px solid var(--line);
+  padding:14px;
+}
+.admin-product-row img, .admin-product-placeholder {
+  width:70px;
+  height:70px;
+  object-fit:cover;
+  background:var(--sage);
+  display:grid;
+  place-items:center;
+  font-size:10px;
+}
+.admin-product-row h3 { margin:0 0 5px; font-size:17px; }
+.admin-product-row p { margin:0; color:var(--muted); font-size:12px; }
+.admin-product-actions { display:flex; gap:8px; }
+.admin-product-actions button {
+  border:1px solid var(--line);
+  background:transparent;
+  color:var(--ink);
+  padding:8px 10px;
+  cursor:pointer;
+  font-size:12px;
+}
+.admin-product-actions .delete-product { color:#b43d25; }
+.product-dialog {
+  border:0;
+  padding:0;
+  width:min(520px,calc(100% - 32px));
+  background:var(--paper);
+  color:var(--ink);
+}
+.product-dialog::backdrop { background:rgba(23,51,43,.58); }
+.product-dialog-header {
+  display:flex;
+  justify-content:space-between;
+  align-items:center;
+  padding:24px;
+  border-bottom:1px solid var(--line);
+}
+.product-dialog-header h2 { font-size:32px; }
+.product-dialog-close { border:0; background:none; color:var(--ink); font-size:30px; cursor:pointer; }
+.product-form { display:grid; gap:16px; padding:24px; }
+.product-form label { display:grid; gap:7px; font-size:12px; font-weight:600; }
+.product-form input, .product-form textarea, .product-form select {
+  border:1px solid var(--line);
+  background:var(--surface);
+  color:var(--ink);
+  padding:12px;
+  font:inherit;
+  font-size:14px;
+}
+.product-form input[readonly] {
+  background:var(--cream);
+  color:var(--muted);
+  cursor:not-allowed;
+}
+.product-form-row { display:grid; grid-template-columns:1fr 1fr; gap:14px; }
+.product-active-field { grid-template-columns:auto 1fr; align-items:center; }
+.product-form-error { min-height:18px; margin:0; color:#b43d25; font-size:12px; }
+.product-form-submit { border:0; background:var(--ink); color:var(--paper); padding:15px; cursor:pointer; }
+.product-form-submit:disabled { opacity:.6; cursor:wait; }
+
+@media (max-width:600px) {
+  .admin-heading { align-items:flex-start; flex-direction:column; }
+  .admin-product-row { grid-template-columns:55px 1fr; }
+  .admin-product-row img, .admin-product-placeholder { width:55px; height:55px; }
+  .admin-product-actions { grid-column:1 / -1; }
+  .product-form-row { grid-template-columns:1fr; }
+}
+
 a { color: inherit; text-decoration: none; }
 button { font: inherit; }
 
@@ -146,6 +244,16 @@ nav a:hover::after { transform: scaleX(1); transform-origin: left; }
   text-underline-offset:4px;
 }
 .header-signout-button:hover { color:var(--orange); }
+.header-add-item-button {
+  border:0;
+  background:var(--ink);
+  color:var(--paper);
+  padding:9px 13px;
+  cursor:pointer;
+  font-size:13px;
+  white-space:nowrap;
+}
+.header-add-item-button:hover { background:var(--orange); }
 .bag-button {
   border: 0;
   background: transparent;
@@ -608,6 +716,7 @@ footer p:last-child { text-align:right; opacity:.6; }
   .theme-toggle { width:34px; height:34px; }
   .account-button { padding:8px 10px; font-size:12px; }
   .header-signout-button { padding:8px 2px; font-size:12px; }
+  .header-add-item-button { padding:8px 10px; font-size:12px; }
   .hero-copy { padding:65px 22px 70px; }
   h1 { font-size:53px; }
   .hero-art { min-height:470px; }
