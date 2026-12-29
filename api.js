@@ -2,7 +2,7 @@
   const configuredUrl =
     new URLSearchParams(window.location.search).get("api") ||
     window.localStorage.getItem("dropshippingApiUrl") ||
-    `${window.location.protocol}//${window.location.hostname}:8001`;
+    "https://www.paratara.com";
 
   window.dropshippingApi = {
     baseUrl: configuredUrl.replace(/\/$/, ""),
@@ -16,23 +16,47 @@
         headers.set("Content-Type", "application/json");
       }
 
-      let response = await fetch(`${this.baseUrl}${path}`, {
-        ...options,
-        headers,
-      });
+      const controller = new AbortController();
+      const timeout = window.setTimeout(() => controller.abort(), 20000);
+      let response;
+      try {
+        response = await fetch(`${this.baseUrl}${path}`, {
+          ...options,
+          headers,
+          signal: controller.signal,
+        });
+      } catch (error) {
+        if (error.name === "AbortError") {
+          throw new Error("The API request timed out. Please try again.");
+        }
+        throw new Error("Unable to reach the API. Please check your connection.");
+      } finally {
+        window.clearTimeout(timeout);
+      }
 
       if (response.status === 401 && path !== "/api/dropshipping/auth/token/refresh/") {
         const refresh = window.localStorage.getItem("dropshippingRefresh");
         if (refresh) {
           try {
-            const refreshResponse = await fetch(
-              `${this.baseUrl}/api/dropshipping/auth/token/refresh/`,
-              {
-                method: "POST",
-                headers: { "Content-Type": "application/json" },
-                body: JSON.stringify({ refresh }),
-              },
+            const refreshController = new AbortController();
+            const refreshTimeout = window.setTimeout(
+              () => refreshController.abort(),
+              20000,
             );
+            let refreshResponse;
+            try {
+              refreshResponse = await fetch(
+                `${this.baseUrl}/api/dropshipping/auth/token/refresh/`,
+                {
+                  method: "POST",
+                  headers: { "Content-Type": "application/json" },
+                  body: JSON.stringify({ refresh }),
+                  signal: refreshController.signal,
+                },
+              );
+            } finally {
+              window.clearTimeout(refreshTimeout);
+            }
             const refreshed = await refreshResponse.json();
             if (!refreshResponse.ok) throw new Error("Refresh failed");
 
