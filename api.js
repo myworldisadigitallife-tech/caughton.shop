@@ -1,0 +1,140 @@
+(() => {
+  const configuredUrl =
+    new URLSearchParams(window.location.search).get("api") ||
+    window.localStorage.getItem("dropshippingApiUrl") ||
+    `${window.location.protocol}//${window.location.hostname}:8001`;
+
+  window.dropshippingApi = {
+    baseUrl: configuredUrl.replace(/\/$/, ""),
+
+    async request(path, options = {}) {
+      const headers = new Headers(options.headers || {});
+      const access = window.localStorage.getItem("dropshippingAccess");
+
+      if (access) headers.set("Authorization", `Bearer ${access}`);
+      if (options.body && !(options.body instanceof FormData)) {
+        headers.set("Content-Type", "application/json");
+      }
+
+      let response = await fetch(`${this.baseUrl}${path}`, {
+        ...options,
+        headers,
+      });
+
+      if (response.status === 401 && path !== "/api/dropshipping/auth/token/refresh/") {
+        const refresh = window.localStorage.getItem("dropshippingRefresh");
+        if (refresh) {
+          try {
+            const refreshResponse = await fetch(
+              `${this.baseUrl}/api/dropshipping/auth/token/refresh/`,
+              {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ refresh }),
+              },
+            );
+            const refreshed = await refreshResponse.json();
+            if (!refreshResponse.ok) throw new Error("Refresh failed");
+
+            window.localStorage.setItem("dropshippingAccess", refreshed.access);
+            headers.set("Authorization", `Bearer ${refreshed.access}`);
+            response = await fetch(`${this.baseUrl}${path}`, {
+              ...options,
+              headers,
+            });
+          } catch {
+            this.clearSession();
+          }
+        }
+      }
+
+      if (response.status === 204) return null;
+
+      const data = await response.json().catch(() => ({}));
+      if (!response.ok) {
+        const error = new Error(
+          data.detail ||
+            Object.values(data).flat().find((value) => typeof value === "string") ||
+            "The dropshipping API request failed.",
+        );
+        error.status = response.status;
+        error.data = data;
+        throw error;
+      }
+      return data;
+    },
+
+    signup(payload) {
+      return this.request("/api/dropshipping/auth/signup/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
+    signin(payload) {
+      return this.request("/api/dropshipping/auth/signin/", {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+    },
+
+    me() {
+      return this.request("/api/dropshipping/auth/me/");
+    },
+
+    refresh(refresh) {
+      return this.request("/api/dropshipping/auth/token/refresh/", {
+        method: "POST",
+        body: JSON.stringify({ refresh }),
+      });
+    },
+
+    products(page = 1) {
+      return this.request(`/api/dropshipping/products/?page=${page}`);
+    },
+
+    product(id) {
+      return this.request(`/api/dropshipping/products/${id}/`);
+    },
+
+    adminProducts(page = 1) {
+      return this.request(`/api/dropshipping/admin/products/?page=${page}`);
+    },
+
+    adminProduct(id) {
+      return this.request(`/api/dropshipping/admin/products/${id}/`);
+    },
+
+    createProduct(payload) {
+      return this.request("/api/dropshipping/admin/products/", {
+        method: "POST",
+        body: payload instanceof FormData ? payload : JSON.stringify(payload),
+      });
+    },
+
+    updateProduct(id, payload, method = "PATCH") {
+      return this.request(`/api/dropshipping/admin/products/${id}/`, {
+        method,
+        body: payload instanceof FormData ? payload : JSON.stringify(payload),
+      });
+    },
+
+    deleteProduct(id) {
+      return this.request(`/api/dropshipping/admin/products/${id}/`, {
+        method: "DELETE",
+      });
+    },
+
+    saveSession(auth) {
+      window.localStorage.setItem("dropshippingAccess", auth.access);
+      window.localStorage.setItem("dropshippingRefresh", auth.refresh);
+      window.localStorage.setItem("dropshippingUser", JSON.stringify(auth.user));
+    },
+
+    clearSession() {
+      ["dropshippingAccess", "dropshippingRefresh", "dropshippingUser"].forEach((key) =>
+        window.localStorage.removeItem(key),
+      );
+    },
+  };
+})();
