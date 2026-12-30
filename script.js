@@ -73,14 +73,16 @@ function requireAuthenticatedAdmin() {
 async function openCheckout() {
   if (!getStoredUser()) {
     cartDialog.close();
-    accountButton.click();
-    toast.textContent = "Please sign in to checkout.";
-    toast.classList.add("visible");
-    clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => toast.classList.remove("visible"), 2600);
-    return;
+    checkoutStatus.textContent =
+      "Enter your email and address. We will create your account automatically.";
+    addressForm.elements.email.required = true;
+    addressForm.elements.email.closest("label").hidden = false;
   }
-  checkoutStatus.textContent = "";
+  if (getStoredUser()) {
+    checkoutStatus.textContent = "";
+    addressForm.elements.email.required = false;
+    addressForm.elements.email.closest("label").hidden = true;
+  }
   checkoutDialog.showModal();
   try {
     await loadAddresses();
@@ -95,12 +97,41 @@ addressForm.addEventListener("submit", async (event) => {
   submit.disabled = true;
   try {
     const payload = Object.fromEntries(new FormData(addressForm));
+    const guestEmail = payload.email;
+    let guestAccountCreated = false;
+    if (!getStoredUser()) {
+      const normalizedEmail = String(guestEmail || "").trim().toLowerCase();
+      if (!normalizedEmail) throw new Error("Email is required.");
+      const username = normalizedEmail
+        .split("@")[0]
+        .replace(/[^a-zA-Z0-9_-]/g, "")
+        .slice(0, 40) || `guest-${Date.now()}`;
+      const password =
+        typeof crypto.randomUUID === "function"
+          ? `Guest-${crypto.randomUUID()}!`
+          : `Guest-${Date.now()}-${Math.random().toString(36).slice(2)}!`;
+      const auth = await window.dropshippingApi.signup({
+        username,
+        email: normalizedEmail,
+        password,
+        role: "customer",
+      });
+      window.dropshippingApi.saveSession(auth);
+      guestAccountCreated = true;
+      updateAccountState();
+      addressForm.elements.email.value = normalizedEmail;
+    }
+    delete payload.email;
     payload.country = payload.country.toUpperCase();
     payload.is_default = addressForm.elements.is_default.checked;
     await window.dropshippingApi.createAddress(payload);
     addressForm.reset();
     await loadAddresses();
     checkoutStatus.textContent = "Address saved.";
+    if (guestAccountCreated) {
+      checkoutStatus.textContent =
+        "Account created and address saved. Review the address and place your order.";
+    }
   } catch (error) {
     checkoutStatus.textContent = error.message;
   } finally {

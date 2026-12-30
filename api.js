@@ -43,7 +43,9 @@
         if (error.name === "AbortError") {
           throw new Error("The API request timed out. Please try again.");
         }
-        throw new Error("Unable to reach the API. Please check your connection.");
+        throw new Error(
+          `Unable to reach ${this.baseUrl}. Check the API URL, CORS configuration, and network connection.`,
+        );
       } finally {
         window.clearTimeout(timeout);
       }
@@ -178,10 +180,10 @@
     checkout(items, addressId, idempotencyKey) {
       return this.request("/api/dropshipping/checkout/", {
         method: "POST",
-        headers: { "Idempotency-Key": idempotencyKey },
         body: JSON.stringify({
           address_id: addressId,
           items,
+          idempotency_key: idempotencyKey,
         }),
       });
     },
@@ -193,13 +195,11 @@
           : `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       return this.request("/api/dropshipping/payments/intents/", {
         method: "POST",
-        headers: {
-          "Idempotency-Key": `payment-${orderId}-${requestId}`,
-        },
         body: JSON.stringify({
           order_id: orderId,
           provider,
           currency,
+          idempotency_key: `payment-${orderId}-${requestId}`,
         }),
       });
     },

@@ -781,6 +781,7 @@ footer p:last-child { text-align:right; opacity:.6; }
 }
 .address-form { border-top:1px solid var(--line); }
 .address-form h3 { margin:0; font-family:"Fraunces"; font-size:24px; }
+.guest-email-field small { color:var(--muted); font-weight:400; }
 .empty-cart { opacity:.65; font-size:14px; }
 
 @media (max-width: 900px) {
