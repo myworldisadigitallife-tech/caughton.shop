@@ -291,6 +291,27 @@ function getProductPrice(product) {
   return Number.isFinite(price) ? price : 0;
 }
 
+function getProductImageUrl(product) {
+  const urls = [
+    product.image_url,
+    ...(Array.isArray(product.uploaded_image_urls) ? product.uploaded_image_urls : []),
+    ...(Array.isArray(product.images) ? product.images : []),
+  ].filter((url) => typeof url === "string" && url.trim());
+  const url = urls[0];
+  if (!url) return null;
+  if (/^https?:\/\//i.test(url)) return url;
+  return `${window.dropshippingApi.baseUrl}/${url.replace(/^\/+/, "")}`;
+}
+
+function showImageFallback(image, fallbackText = "No image") {
+  image.addEventListener("error", () => {
+    const fallback = document.createElement("div");
+    fallback.className = "admin-product-placeholder";
+    fallback.textContent = fallbackText;
+    image.replaceWith(fallback);
+  }, { once: true });
+}
+
 function saveCart() {
   try {
     window.localStorage.setItem(getBagKey(), JSON.stringify([...cart]));
@@ -403,15 +424,17 @@ function createAdminProductRow(product) {
   const row = document.createElement("div");
   row.className = "admin-product-row";
 
-  const image = product.image_url
+  const imageUrl = getProductImageUrl(product);
+  const image = imageUrl
     ? Object.assign(document.createElement("img"), {
-        src: product.image_url,
+        src: imageUrl,
         alt: product.name,
       })
     : Object.assign(document.createElement("div"), {
         className: "admin-product-placeholder",
         textContent: "No image",
       });
+  if (imageUrl) showImageFallback(image);
 
   const details = document.createElement("div");
   details.innerHTML = "<h3></h3><p></p>";
@@ -695,12 +718,14 @@ function createProductCard(product) {
   const image = document.createElement("div");
   image.className = "product-image image-one";
 
-  if (product.image_url) {
+  const imageUrl = getProductImageUrl(product);
+  if (imageUrl) {
     const photo = document.createElement("img");
-    photo.src = product.image_url;
+    photo.src = imageUrl;
     photo.alt = product.name;
     photo.loading = "lazy";
     photo.className = "api-product-image";
+    showImageFallback(photo, "Image unavailable");
     image.append(photo);
   } else {
     const placeholder = document.createElement("div");
